@@ -1,0 +1,63 @@
+ url=https://github.com/manisha-gundapuneni/car-transportation-pricing/blob/main/docker-compose.yml
+version: '3.9'
+
+services:
+  web:
+    build: .
+    container_name: car-pricing-api
+    command: uvicorn app.main:app --host 0.0.0.0 --port 8000 --reload
+    volumes:
+      - ./app:/app/app
+      - ./tests:/app/tests
+    ports:
+      - "8000:8000"
+    environment:
+      DATABASE_URL: postgresql+asyncpg://car_user:car_password@db:5432/car_pricing
+      REDIS_URL: redis://redis:6379/0
+    depends_on:
+      - db
+      - redis
+    networks:
+      - car-pricing-network
+
+  db:
+    image: postgres:16-alpine
+    container_name: car-pricing-db
+    environment:
+      POSTGRES_USER: car_user
+      POSTGRES_PASSWORD: car_password
+      POSTGRES_DB: car_pricing
+    ports:
+      - "5432:5432"
+    volumes:
+      - pgdata:/var/lib/postgresql/data
+    networks:
+      - car-pricing-network
+    healthcheck:
+      test: ["CMD-SHELL", "pg_isready -U car_user"]
+      interval: 10s
+      timeout: 5s
+      retries: 5
+
+  redis:
+    image: redis:7-alpine
+    container_name: car-pricing-redis
+    ports:
+      - "6379:6379"
+    volumes:
+      - redisdata:/data
+    networks:
+      - car-pricing-network
+    healthcheck:
+      test: ["CMD", "redis-cli", "ping"]
+      interval: 10s
+      timeout: 5s
+      retries: 5
+
+volumes:
+  pgdata:
+  redisdata:
+
+networks:
+  car-pricing-network:
+    driver: bridge
